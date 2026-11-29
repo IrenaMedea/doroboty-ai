@@ -3,6 +3,7 @@ import { BackLink } from "@/components/back-link";
 import { ProcessTimeline } from "@/components/process-timeline";
 import { RecordSheet } from "@/components/record-sheet";
 import { CvAttachment } from "./cv-attachment";
+import { ProjectAnswersRecord } from "./project-answers-record";
 import { MatchScore } from "./match-score";
 import { stageLabels, type Application, type Stage } from "./model";
 
@@ -19,17 +20,27 @@ export function ApplicationRecord({
   audience,
   history,
   statusRef,
+  onCopyQuestions,
   children,
   footer,
 }: {
   application: Pick<
     Application,
-    "candidateId" | "candidateName" | "jobTitle" | "stage" | "answer" | "cv" | "score" | "summary"
+    | "candidateId"
+    | "candidateName"
+    | "jobTitle"
+    | "stage"
+    | "answer"
+    | "project"
+    | "cv"
+    | "score"
+    | "summary"
   >;
   companyName: string;
   audience: "candidate" | "employer";
   history: RecordEvent[];
   statusRef?: Ref<HTMLSpanElement>;
+  onCopyQuestions?: (text: string) => string;
   children?: ReactNode;
   footer?: ReactNode;
 }) {
@@ -37,6 +48,10 @@ export function ApplicationRecord({
   const title = candidate ? application.jobTitle : application.candidateName;
   const context = candidate ? application.candidateName : application.jobTitle;
   const submitted = history[0];
+  const project =
+    application.project && Object.values(application.project).some(Boolean)
+      ? application.project
+      : undefined;
   return (
     <article className="recruiting-record">
       <header className="recruiting-header">
@@ -73,8 +88,26 @@ export function ApplicationRecord({
               label: "Odpowiedź",
               content: (
                 <>
-                  <h3>Przesłana aplikacja</h3>
-                  <p>{application.answer}</p>
+                  {project ? (
+                    <ProjectAnswersRecord
+                      project={project}
+                      employer={!candidate}
+                      onCopyQuestions={onCopyQuestions}
+                    />
+                  ) : !candidate ? (
+                    <section className="prototype-panel mb-6">
+                      <h3>W skrócie</h3>
+                      <p>Brak odpowiedzi w formularzu projektu. Treść zgłoszenia jest poniżej.</p>
+                    </section>
+                  ) : null}
+                  <div className={project ? "record-section mt-6" : undefined}>
+                    <h3>
+                      {candidate
+                        ? "Dlaczego pasujesz do tej roli?"
+                        : "Dlaczego właśnie ten kandydat?"}
+                    </h3>
+                    <p>{application.answer}</p>
+                  </div>
                 </>
               ),
             },

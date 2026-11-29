@@ -13,6 +13,9 @@ import { usePrototype } from "./store";
 import { currentPerson, publishedJobs, stageLabels, MIN_APPLICATION_ANSWER_LENGTH } from "./model";
 import { PageTitle, Empty, NotFound, Notice } from "./shell";
 import { CvAttachment } from "./cv-attachment";
+import type { ProjectAnswers } from "./model";
+import { projectAnswerCount, projectSections } from "./project-questions";
+import { ProjectEditor } from "./project-editor";
 import { MatchScore } from "./match-score";
 import { RecruitingApplication } from "./recruiting-application";
 import { CandidateApplication } from "./candidate-application";
@@ -239,6 +242,7 @@ export function ApplyPage() {
   const notes = draft?.notes ?? "";
   const generated = draft?.generated ?? "";
   const [answer, setAnswer] = useState(draft?.answer ?? "");
+  const [project, setProject] = useState<ProjectAnswers>(draft?.project ?? {});
   const [consent, setConsent] = useState(false);
   const [message, setMessage] = useState("");
   const [attempted, setAttempted] = useState(false);
@@ -281,7 +285,17 @@ export function ApplyPage() {
       document.getElementById("application-consent")?.focus();
       return;
     }
-    if (run({ type: "submit", jobId: job!.id, notes, generated, answer, consent })) {
+    if (
+      run({
+        type: "submit",
+        jobId: job!.id,
+        notes,
+        generated,
+        answer,
+        consent,
+        project: project,
+      })
+    ) {
       submittedOnce.current = true;
       setSubmitted(true);
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -352,6 +366,14 @@ export function ApplyPage() {
                 : `Minimum ${MIN_APPLICATION_ANSWER_LENGTH} znaków. Obecnie: ${answerLength}.`}
             </p>
           </section>
+          <ProjectEditor
+            project={project}
+            disabled={submitted}
+            onChange={(next) => {
+              setProject(next);
+              setConsent(false);
+            }}
+          />
           <div className="application-form-section application-submit">
             <label className="application-consent">
               <Checkbox
@@ -387,7 +409,16 @@ export function ApplyPage() {
                 disabled={submitted}
                 variant="outline"
                 onClick={() => {
-                  if (run({ type: "draft", jobId: job.id, notes, generated, answer }))
+                  if (
+                    run({
+                      type: "draft",
+                      jobId: job.id,
+                      notes,
+                      generated,
+                      answer,
+                      project: project,
+                    })
+                  )
                     setMessage("Szkic został zapisany.");
                 }}
               >
@@ -422,6 +453,11 @@ export function ApplicationsPage({ employer = false }: { employer?: boolean }) {
         .toLocaleLowerCase("pl")
         .includes(query.toLocaleLowerCase("pl")),
   );
+  if (employer) {
+    applications.sort(
+      (a, b) => b.score - a.score || projectAnswerCount(b.project) - projectAnswerCount(a.project),
+    );
+  }
   return (
     <>
       <PageTitle>{employer ? "Kandydaci" : "Moje aplikacje"}</PageTitle>
@@ -452,7 +488,14 @@ export function ApplicationsPage({ employer = false }: { employer?: boolean }) {
                   </p>
                   <p>{stageLabels[a.stage]}</p>
                 </div>
-                <MatchScore score={a.score} />
+                <div className="flex flex-col items-start gap-2">
+                  <MatchScore score={a.score} />
+                  {employer && (
+                    <span className="text-sm text-muted-foreground">
+                      Odpowiedzi: {projectAnswerCount(a.project)}/{projectSections.length}
+                    </span>
+                  )}
+                </div>
               </div>
               {employer && <p className="mt-4 text-muted-foreground">{a.summary}</p>}
             </article>

@@ -1,6 +1,8 @@
 import { initialState, stateSchema, type State } from "./model";
 export const STORAGE_KEY = "doroboty.prototype.v1";
 export const MAX_IMPORT_BYTES = 2_000_000;
+const pastedReflectionTail =
+  "Mogę wstawić te dane do makiety. Wtedy widok rekrutera pokaże pełną kartę „W skrócie” bez braków, co dobrze zestawi się z obecnym przykładem, w którym tych informacji brakuje.";
 export interface StoragePort {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -9,7 +11,13 @@ export function parseState(raw: string): State {
   if (new TextEncoder().encode(raw).length > MAX_IMPORT_BYTES)
     throw new Error("Plik jest za duży (maksymalnie 2 MB).");
   try {
-    return stateSchema.parse(JSON.parse(raw));
+    const state = stateSchema.parse(JSON.parse(raw));
+    for (const { candidateId, project } of state.applications) {
+      if (candidateId === "candidate-anna" && project?.reflection?.endsWith(pastedReflectionTail)) {
+        project.reflection = project.reflection.slice(0, -pastedReflectionTail.length).trimEnd();
+      }
+    }
+    return state;
   } catch {
     throw new Error(
       "Nieprawidłowy plik lub nieobsługiwana wersja danych. Dotychczasowy stan pozostaje bez zmian.",

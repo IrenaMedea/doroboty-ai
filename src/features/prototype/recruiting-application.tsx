@@ -14,6 +14,14 @@ export function RecruitingApplication({ application }: { application: Applicatio
   const company = state.companies.find((item) => item.id === application.companyId);
   const availableStages = nextStages[application.stage];
 
+  function addQuestionsToNote(text: string) {
+    if (note.includes(text)) return "Te pytania są już w notatce.";
+    const next = [note.trimEnd(), text].filter(Boolean).join("\n\n");
+    if (next.length > 12000) return "W notatce brakuje miejsca na pytania.";
+    setNote(next);
+    return "Dodano pytania do notatki rekrutacyjnej.";
+  }
+
   useLayoutEffect(() => {
     if (pendingFocus.current) {
       statusRef.current?.focus();
@@ -29,6 +37,7 @@ export function RecruitingApplication({ application }: { application: Applicatio
         audience="employer"
         history={application.events}
         statusRef={statusRef}
+        onCopyQuestions={availableStages.length ? addQuestionsToNote : undefined}
         footer={
           availableStages.length > 0 ? (
             <>
@@ -52,9 +61,11 @@ export function RecruitingApplication({ application }: { application: Applicatio
               </div>
             </>
           ) : (
-            <p className="record-caption">
-              {stageLabels[application.stage]}. Brak kolejnych działań w tym procesie.
-            </p>
+            <>
+              <p className="record-caption">
+                {stageLabels[application.stage]}. Brak kolejnych działań w tym procesie.
+              </p>
+            </>
           )
         }
       >

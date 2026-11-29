@@ -104,6 +104,18 @@ export const nextStages: Record<Stage, Stage[]> = {
   withdrawn: [],
   hired: [],
 };
+const projectSchema = z.object({
+  problem: text.optional(),
+  contribution: text.optional(),
+  outcome: text.optional(),
+  role: z.enum(["independent", "lead", "collaborator"]).optional(),
+  users: text.max(600).optional(),
+  scale: text.max(200).optional(),
+  period: text.max(200).optional(),
+  effect: text.optional(),
+  reflection: text.optional(),
+});
+export type ProjectAnswers = z.infer<typeof projectSchema>;
 const applicationSchema = z.object({
   id,
   candidateId: id,
@@ -113,6 +125,7 @@ const applicationSchema = z.object({
   candidateName: shortText,
   cv: text.min(20),
   answer: text.min(MIN_APPLICATION_ANSWER_LENGTH),
+  project: projectSchema.optional(),
   sourceNotes: text,
   generatedAnswer: text,
   score: z.number().int().min(0).max(100),
@@ -129,6 +142,7 @@ const draftSchema = z.object({
   notes: text,
   generated: text,
   answer: text,
+  project: projectSchema.optional(),
 });
 export const stateSchema = z
   .object({
@@ -201,7 +215,14 @@ export type Action =
   | { type: "select_person"; id: string | null }
   | { type: "profile"; value: z.infer<typeof profileSchema> }
   | { type: "toggle_saved"; jobId: string }
-  | { type: "draft"; jobId: string; notes: string; generated: string; answer: string }
+  | {
+      type: "draft";
+      jobId: string;
+      notes: string;
+      generated: string;
+      answer: string;
+      project?: ProjectAnswers;
+    }
   | {
       type: "submit";
       jobId: string;
@@ -209,6 +230,7 @@ export type Action =
       generated: string;
       answer: string;
       consent: boolean;
+      project?: ProjectAnswers;
     }
   | { type: "stage"; applicationId: string; stage: Stage; note: string }
   | { type: "withdraw"; applicationId: string }
@@ -237,6 +259,13 @@ export function initialState(): State {
     cv: bob.cv,
     answer:
       "Pracowałem nad automatyzacją obsługi zgłoszeń. Poprowadziłem badania z użytkownikami i wdrożenie, które skróciło czas odpowiedzi o 25%. Chętnie opowiem o decyzjach i ograniczeniach tego projektu.",
+    project: {
+      role: "lead",
+      problem: "Zespół obsługi zbyt długo odpowiadał na powtarzające się zgłoszenia.",
+      contribution:
+        "Przeprowadziłem badania z użytkownikami i poprowadziłem wdrożenie automatyzacji obsługi zgłoszeń.",
+      effect: "Po wdrożeniu czas odpowiedzi skrócił się o 25%.",
+    },
     sourceNotes: "",
     generatedAnswer: "",
     score: bob.exampleScore,
@@ -308,6 +337,7 @@ export function transition(
         candidateName: p.name,
         cv: p.cv,
         answer: action.answer,
+        project: action.project,
         sourceNotes: action.notes,
         generatedAnswer: action.generated,
         score: p.exampleScore,

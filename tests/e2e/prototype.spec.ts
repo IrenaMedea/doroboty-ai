@@ -690,6 +690,15 @@ test("process sheet keeps notes across keyboard tabs and saves stage history wit
   await choose(page, "Karolina Wiśniewska");
   await page.goto("/#/app/kandydaci/application-example");
   const note = page.getByLabel("Notatka rekrutacyjna (widoczna pracodawcy)");
+  const project = page.getByRole("tabpanel", { name: "Odpowiedź", exact: true });
+  await expect(project.getByRole("heading", { name: "Projekt kandydata" })).toBeVisible();
+  await expect(project.getByRole("heading", { name: "W skrócie" })).toBeVisible();
+  await expect(project.getByRole("heading", { name: "Do dopytania na rozmowie" })).toBeVisible();
+  await expect(project.getByText("Brak danych o użyciu", { exact: true })).toBeVisible();
+  await expect(
+    project.getByRole("heading", { name: "Dlaczego właśnie ten kandydat?" }),
+  ).toBeVisible();
+  await expect(project.getByText(/Pracowałem nad automatyzacją/)).toBeVisible();
   await expect(
     page.locator(".record-meta").getByText("Match Score: 72%", { exact: true }),
   ).toBeVisible();
@@ -720,7 +729,7 @@ test("process sheet keeps notes across keyboard tabs and saves stage history wit
   await page.keyboard.press("Home");
   await expect(answer).toBeFocused();
   await expect(page.getByRole("tabpanel", { name: "Odpowiedź", exact: true })).toContainText(
-    "Przesłana aplikacja",
+    "Projekt kandydata",
   );
   await expect(note).toHaveValue(text);
   await expect(preview).toHaveCount(0);

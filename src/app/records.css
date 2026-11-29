@@ -337,3 +337,51 @@
   border-radius: 10px;
   background: var(--gui-canvas);
 }
+
+.project-review {
+  container-type: inline-size;
+}
+.project-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.project-fact,
+.project-interview {
+  min-width: 0;
+  padding: 0.875rem;
+  border: 1px solid var(--gui-text);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.project-fact[data-missing="true"],
+.project-role-badge {
+  background: color-mix(in srgb, var(--gui-accent) 19%, white);
+}
+.project-fact dd p {
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.project-review-layout {
+  display: grid;
+  align-items: start;
+  gap: 1.25rem;
+}
+.project-interview {
+  background: var(--gui-surface-muted);
+}
+@container (min-width: 36rem) {
+  .project-facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .project-review-layout {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.project-keyword {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--gui-accent) 50%, white);
+  color: var(--gui-text);
+  box-decoration-break: clone;
+}
