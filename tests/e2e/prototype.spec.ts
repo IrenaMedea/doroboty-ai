@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 async function choose(page: Page, name: string) {
   await page.goto("/#/auth/sign-in");
   await page.getByRole("button", { name: `Wejdź jako ${name}`, exact: true }).click();
+  await expect(page).toHaveURL(/#\/app(?:\/|$)/);
 }
 async function application(page: Page) {
   await choose(page, "Anna Kowalska");
@@ -105,6 +106,16 @@ test("published job → saved offer/draft → submitted application → employer
   await page.getByRole("button", { name: "Przygotuj opis z AI" }).click();
   await page.getByRole("button", { name: "Użyj propozycji" }).click();
   await page.getByRole("checkbox").check();
+  const salaryMin = page.getByLabel("Wynagrodzenie od (PLN brutto / mies.)");
+  const salaryMax = page.getByLabel("Wynagrodzenie do (PLN brutto / mies.)");
+  await salaryMin.fill("20000");
+  await salaryMax.fill("10000");
+  await page.getByRole("button", { name: "Opublikuj ofertę" }).click();
+  await expect(page.getByRole("alert")).toContainText("widełki wynagrodzenia");
+  await expect(page.getByLabel("Nazwa stanowiska")).toHaveValue(
+    "Product Designer do automatyzacji",
+  );
+  await salaryMax.fill("24000");
   await page.getByRole("button", { name: "Opublikuj ofertę" }).click();
   await expect(
     page.getByRole("link", { name: "Product Designer do automatyzacji", exact: true }),
@@ -187,6 +198,31 @@ test("profile changes do not rewrite a submitted application snapshot", async ({
   await page.getByRole("link", { name: "AI Product Manager", exact: true }).click();
   await expect(page.locator("main")).toContainText("Anna Kowalska");
 });
+test("imported company links and logos stay within their allowed destinations", async ({
+  page,
+}) => {
+  await choose(page, "Anna Kowalska");
+  await page.goto("/#/app/settings");
+  const scenario = initialState();
+  scenario.activePersonId = "candidate-anna";
+  const company = scenario.companies.find((item) => item.slug === "brightlabs")!;
+  company.websiteUrl = "https://[";
+  company.logoUrl = "/../outside-app.png";
+  await page.getByLabel("Importuj plik scenariusza").setInputFiles({
+    name: "company-addresses.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(scenario)),
+  });
+  await page.getByRole("button", { name: "Importuj", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Dane zostały zaimportowane.");
+  const assetRequests: string[] = [];
+  page.on("request", (request) => assetRequests.push(new URL(request.url()).pathname));
+  await page.goto("/#/firmy/brightlabs");
+  await expect(page.getByRole("heading", { name: company.name, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Strona firmy" })).toHaveCount(0);
+  expect(assetRequests).not.toContain("/outside-app.png");
+});
+
 test("invalid import preserves state, valid import replaces state, reset asks for confirmation", async ({
   page,
 }) => {
@@ -226,6 +262,75 @@ test("invalid import preserves state, valid import replaces state, reset asks fo
     ),
   ).toBe(null);
 });
+test("two tabs cannot overwrite a draft from the same starting snapshot", async ({ page }) => {
+  await choose(page, "Anna Kowalska");
+  const route = "/#/aplikuj/ai-product-manager";
+  await page.goto(route);
+  const second = await page.context().newPage();
+  await second.goto(route);
+
+  const drafts = [
+    { tab: page, text: "Pierwsza wersja zapisu z przykładową odpowiedzią." },
+    { tab: second, text: "Druga wersja zapisu z przykładową odpowiedzią." },
+  ];
+  for (const { tab, text } of drafts) {
+    await tab.getByLabel("Dlaczego pasujesz do tej roli?").fill(text);
+  }
+  await Promise.all(
+    drafts.map(({ tab }) => tab.getByRole("button", { name: "Zapisz szkic", exact: true }).click()),
+  );
+  for (const { tab } of drafts) {
+    await expect(
+      tab.getByText(/Szkic został zapisany\.|Zapis zmienił się w innej karcie/),
+    ).toBeVisible();
+  }
+  const saved = await page.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key)!).drafts.at(-1).answer as string,
+    STORAGE_KEY,
+  );
+  const winner = drafts.find(({ text }) => text === saved);
+  const loser = drafts.find(({ text }) => text !== saved);
+  expect(winner).toBeDefined();
+  await expect(winner!.tab.getByRole("status")).toHaveText("Szkic został zapisany.");
+  await expect(loser!.tab.getByRole("alert")).toContainText("Zapis zmienił się w innej karcie");
+  await expect(loser!.tab.getByLabel("Dlaczego pasujesz do tej roli?")).toHaveValue(loser!.text);
+  await loser!.tab.getByRole("button", { name: "Zapisz szkic", exact: true }).click();
+  await expect(loser!.tab.getByRole("alert")).toContainText("Zapis zmienił się w innej karcie");
+  await loser!.tab.reload();
+  await expect(loser!.tab.getByLabel("Dlaczego pasujesz do tej roli?")).toHaveValue(saved);
+});
+
+test("a downloaded scenario restores a saved draft in a clean browser context", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const answer = "Zapisana odpowiedź z fikcyjnego scenariusza do odtworzenia.";
+  await choose(page, "Anna Kowalska");
+  await page.goto("/#/aplikuj/ai-product-manager");
+  await page.getByLabel("Dlaczego pasujesz do tej roli?").fill(answer);
+  await page.getByRole("button", { name: "Zapisz szkic", exact: true }).click();
+  await page.goto("/#/app/settings");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Eksportuj dane" }).click();
+  const exported = await download;
+
+  const cleanContext = await browser.newContext({ baseURL });
+  try {
+    const restored = await cleanContext.newPage();
+    await choose(restored, "Anna Kowalska");
+    await restored.goto("/#/app/settings");
+    await restored.getByLabel("Importuj plik scenariusza").setInputFiles(await exported.path());
+    await restored.getByRole("button", { name: "Importuj", exact: true }).click();
+    await expect(restored.getByRole("status")).toHaveText("Dane zostały zaimportowane.");
+    await restored.goto("/#/aplikuj/ai-product-manager");
+    await restored.reload();
+    await expect(restored.getByLabel("Dlaczego pasujesz do tej roli?")).toHaveValue(answer);
+  } finally {
+    await cleanContext.close();
+  }
+});
+
 test("unreadable save stays untouched while the user works in memory", async ({ page }) => {
   await page.goto("/");
   await page.evaluate((key) => localStorage.setItem(key, '{"version":999}'), STORAGE_KEY);
@@ -370,7 +475,11 @@ for (const width of [1440, 375]) {
     const form = page.locator("main form");
     const answer = page.getByLabel("Dlaczego pasujesz do tej roli?");
     await expect(answer).toHaveValue(draft.answer);
-    await expect(form.getByRole("textbox")).toHaveCount(1);
+    const project = form.getByRole("region", { name: "Projekt (opcjonalnie)" });
+    await expect(project).toBeVisible();
+    for (const field of await project.getByRole("textbox").all()) {
+      await expect(field).toBeEmpty();
+    }
     await expect(page.getByLabel("Twoje notatki do aplikacji (opcjonalnie)")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Przygotuj propozycję z AI" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Użyj propozycji" })).toHaveCount(0);
@@ -388,26 +497,21 @@ for (const width of [1440, 375]) {
         ),
       ),
     ).toBe(true);
-    await answer.focus();
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("checkbox")).toBeFocused();
+    await page.getByRole("checkbox").focus();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Wyślij aplikację", exact: true })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Zapisz szkic", exact: true })).toBeFocused();
     const editedAnswer = "Moja poprawiona odpowiedź opisuje doświadczenie potrzebne w tej roli.";
     await answer.fill(editedAnswer);
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Enter");
+    await form.getByRole("button", { name: "Zapisz szkic", exact: true }).click();
     await expect(page.getByRole("status")).toHaveText("Szkic został zapisany.");
     expect(
       await page.evaluate(
         (key) => JSON.parse(localStorage.getItem(key)!).drafts.at(-1),
         STORAGE_KEY,
       ),
-    ).toEqual({ ...draft, answer: editedAnswer });
+    ).toMatchObject({ ...draft, answer: editedAnswer });
     await page.reload();
     await expect(answer).toHaveValue(editedAnswer);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
@@ -417,8 +521,7 @@ for (const width of [1440, 375]) {
       path: `artifacts/application-simplified-${width}.png`,
       fullPage: true,
     });
-    await answer.focus();
-    await page.keyboard.press("Tab");
+    await page.getByRole("checkbox").focus();
     await page.keyboard.press("Space");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");

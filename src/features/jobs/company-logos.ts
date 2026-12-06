@@ -31,7 +31,11 @@ export const generatedCompanyLogos: Readonly<Record<string, string>> = {
 
 export function companyLogoUrl(company: Pick<Company, "slug" | "logoUrl">) {
   const custom = company.logoUrl?.trim();
-  if (custom && /^\/(?!\/)/.test(custom)) return custom;
+  if (custom && /^\/(?![/\\])/.test(custom) && !/(?:\\|%(?:2f|5c|25))/i.test(custom)) {
+    const base = "https://prototype.invalid/assets/";
+    const resolved = new URL(base + custom.slice(1));
+    if (resolved.href.startsWith(base) && resolved.pathname !== "/assets/") return custom;
+  }
   return Object.hasOwn(generatedCompanyLogos, company.slug)
     ? generatedCompanyLogos[company.slug]
     : undefined;

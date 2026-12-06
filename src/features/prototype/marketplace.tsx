@@ -503,12 +503,23 @@ export function JobPage() {
   );
 }
 
+function companyWebsite(value: string) {
+  if (!/^https?:\/\/[^/\\]/i.test(value)) return undefined;
+  try {
+    const url = new URL(value);
+    if (!url.username && !url.password) return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
 export function CompanyPage() {
   const { slug } = useParams();
   const { state } = usePrototype();
   const company = state.companies.find((x) => x.slug === slug);
   if (!company) return <NotFound />;
   const jobs = publishedJobs(state).filter((x) => x.companyId === company.id);
+  const website = companyWebsite(company.websiteUrl);
   return (
     <article className="mx-auto max-w-[1360px] px-5 py-14 lg:px-8 lg:py-20">
       <div className="grid gap-8 pb-12 shadow-[var(--gui-divider-bottom-shadow)] lg:grid-cols-[1fr_320px]">
@@ -537,10 +548,10 @@ export function CompanyPage() {
               <dd className="mt-1 text-muted-foreground">{company.sizeLabel}</dd>
             </div>
           </div>
-          {/^https?:\/\//i.test(company.websiteUrl) && (
+          {website && (
             <a
               className="mt-6 inline-flex items-center gap-2 font-medium text-[var(--gui-link)] hover:underline"
-              href={company.websiteUrl}
+              href={website}
               target="_blank"
               rel="noreferrer"
             >

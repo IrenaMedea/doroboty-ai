@@ -71,6 +71,7 @@ export function Shell() {
   const person = currentPerson(state);
   const { pathname } = useLocation();
   const workspace = pathname.startsWith("/app") && person;
+  const applicationEditor = pathname.startsWith("/aplikuj/");
   const [menuAt, setMenuAt] = useState<string | null>(null);
   const main = useRef<HTMLElement>(null);
   const lastPath = useRef(pathname);
@@ -91,7 +92,7 @@ export function Shell() {
   const content = (
     <>
       <>
-        {issue && (
+        {issue && !applicationEditor && (
           <Notice>
             {issue}{" "}
             <Link className="underline" to="/app/settings">
@@ -100,7 +101,7 @@ export function Shell() {
           </Notice>
         )}
       </>
-      {error && (
+      {error && !applicationEditor && (
         <p className="prototype-error" role="alert">
           {error}
         </p>

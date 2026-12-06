@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { initialState, transition, type Action, type State } from "./model";
-import { parseState, readState, saveState, type StoragePort } from "./storage";
+import { parseState, readState, saveState, STORAGE_KEY, type StoragePort } from "./storage";
 function browserStorage(): StoragePort | null {
   try {
     return window.localStorage;
@@ -13,25 +13,40 @@ function useStore() {
   const [state, setState] = useState(loaded.state);
   const [issue, setIssue] = useState(loaded.issue);
   const [error, setError] = useState("");
-  const [blocked, setBlocked] = useState(loaded.blocked);
+  const blocked = useRef(loaded.blocked);
+  const snapshot = useRef(loaded.snapshot);
   const latest = useRef(state);
-  function commit(next: State, replace = false) {
-    latest.current = next;
-    setState(next);
-    setError("");
-    if (blocked && !replace) return;
-    try {
-      saveState(browserStorage(), next);
-      setIssue("");
-      if (replace) setBlocked(false);
-    } catch (e) {
-      setIssue((e as Error).message);
-    }
-  }
-  function run(action: Action) {
-    try {
-      commit(transition(latest.current, action));
+
+  async function commit(update: () => State, replace = false) {
+    function apply(storage: StoragePort | null) {
+      const next = update();
+      if (!blocked.current || replace) {
+        try {
+          if (storage && storage.getItem(STORAGE_KEY) !== snapshot.current) {
+            setError(
+              "Zapis zmienił się w innej karcie. Skopiuj wpisaną treść, odśwież tę kartę i ponów zapis.",
+            );
+            return false;
+          }
+          snapshot.current = saveState(storage, next);
+          blocked.current = false;
+          setIssue("");
+        } catch (e) {
+          setIssue((e as Error).message);
+        }
+      }
+      latest.current = next;
+      setState(next);
+      setError("");
       return true;
+    }
+
+    try {
+      const storage = browserStorage();
+      if (storage && navigator.locks) {
+        return await navigator.locks.request(STORAGE_KEY, () => apply(storage));
+      }
+      return apply(null);
     } catch (e) {
       setError(
         e instanceof Error && e.name !== "ZodError"
@@ -41,15 +56,13 @@ function useStore() {
       return false;
     }
   }
+
+  function run(action: Action) {
+    return commit(() => transition(latest.current, action));
+  }
+
   function importState(raw: string) {
-    try {
-      const next = parseState(raw);
-      commit(next, true);
-      return true;
-    } catch (e) {
-      setError((e as Error).message);
-      return false;
-    }
+    return commit(() => parseState(raw), true);
   }
   useEffect(() => {
     document.documentElement.classList.remove("dark");
@@ -58,12 +71,11 @@ function useStore() {
     state,
     issue,
     error,
-    blocked,
     original: loaded.original,
     run,
     importState,
     clearError: () => setError(""),
-    reset: () => commit(initialState(), true),
+    reset: () => commit(initialState, true),
   };
 }
 type Store = ReturnType<typeof useStore>;

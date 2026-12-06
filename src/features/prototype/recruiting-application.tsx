@@ -10,7 +10,6 @@ export function RecruitingApplication({ application }: { application: Applicatio
   const [note, setNote] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const statusRef = useRef<HTMLSpanElement>(null);
-  const pendingFocus = useRef(false);
   const company = state.companies.find((item) => item.id === application.companyId);
   const availableStages = nextStages[application.stage];
 
@@ -23,11 +22,8 @@ export function RecruitingApplication({ application }: { application: Applicatio
   }
 
   useLayoutEffect(() => {
-    if (pendingFocus.current) {
-      statusRef.current?.focus();
-      pendingFocus.current = false;
-    }
-  }, [application.stage]);
+    if (announcement) statusRef.current?.focus();
+  }, [announcement]);
 
   return (
     <>
@@ -47,11 +43,12 @@ export function RecruitingApplication({ application }: { application: Applicatio
                   <Button
                     key={stage}
                     variant={stage === "rejected" ? "outline" : "default"}
-                    onClick={() => {
-                      if (run({ type: "stage", applicationId: application.id, stage, note })) {
+                    onClick={async () => {
+                      if (
+                        await run({ type: "stage", applicationId: application.id, stage, note })
+                      ) {
                         setNote("");
                         setAnnouncement(`Zapisano etap: ${stageLabels[stage]}.`);
-                        pendingFocus.current = true;
                       }
                     }}
                   >

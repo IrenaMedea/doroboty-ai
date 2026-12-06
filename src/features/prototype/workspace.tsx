@@ -52,8 +52,8 @@ export function PersonPicker() {
             <p className="my-4 text-muted-foreground">{person.headline}</p>
             <Button
               variant="outline"
-              onClick={() => {
-                run({ type: "select_person", id: person.id });
+              onClick={async () => {
+                if (!(await run({ type: "select_person", id: person.id }))) return;
                 navigate(
                   person.role === "candidate"
                     ? (safeNext ?? "/app")
@@ -146,11 +146,11 @@ export function ProfilePage({ preview = false }: { preview?: boolean }) {
   const { state, run } = usePrototype();
   const person = currentPerson(state)!;
   const [message, setMessage] = useState("");
-  function save(e: FormEvent<HTMLFormElement>) {
+  async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     if (
-      run({
+      await run({
         type: "profile",
         value: {
           name: String(data.get("name")),
@@ -234,7 +234,7 @@ export function SavedPage() {
 }
 export function ApplyPage() {
   const { slug } = useParams();
-  const { state, run } = usePrototype();
+  const { state, run, error, issue } = usePrototype();
   const person = currentPerson(state)!;
   const navigate = useNavigate();
   const job = publishedJobs(state).find((x) => x.slug === slug);
@@ -273,7 +273,7 @@ export function ApplyPage() {
         </Link>
       </section>
     );
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     if (submittedOnce.current) return;
     setAttempted(true);
@@ -285,8 +285,9 @@ export function ApplyPage() {
       document.getElementById("application-consent")?.focus();
       return;
     }
+    submittedOnce.current = true;
     if (
-      run({
+      await run({
         type: "submit",
         jobId: job!.id,
         notes,
@@ -296,13 +297,14 @@ export function ApplyPage() {
         project: project,
       })
     ) {
-      submittedOnce.current = true;
       setSubmitted(true);
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         const rect = sendButton.current?.getBoundingClientRect();
         if (rect)
           setConfettiOrigin({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
       }
+    } else {
+      submittedOnce.current = false;
     }
   }
   return (
@@ -408,9 +410,10 @@ export function ApplyPage() {
                 type="button"
                 disabled={submitted}
                 variant="outline"
-                onClick={() => {
+                onClick={async () => {
+                  setMessage("");
                   if (
-                    run({
+                    await run({
                       type: "draft",
                       jobId: job.id,
                       notes,
@@ -425,6 +428,12 @@ export function ApplyPage() {
                 Zapisz szkic
               </Button>
             </div>
+            {error && (
+              <p className="error-message" role="alert">
+                {error}
+              </p>
+            )}
+            {issue && <p className="application-help">{issue}</p>}
             <p
               role="status"
               className={submitted || !message ? "sr-only" : "application-save-status"}
