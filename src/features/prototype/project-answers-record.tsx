@@ -3,7 +3,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ProjectAnswers } from "./model";
 import { summarizeProjectEffect } from "./project-effect-summary";
-import { describeProjectUsage, projectSections, reflectionTitle } from "./project-questions";
+import {
+  describeProjectUsage,
+  projectSections,
+  reflectionTitle,
+  summarizeProjectUsage,
+} from "./project-questions";
 
 const reviewRoles = {
   independent: ["Osoba działająca samodzielnie", "Samodzielnie"],
@@ -52,17 +57,18 @@ export function ProjectAnswersRecord({
     .join(" + ");
   const effect = project.effect || project.outcome;
   const isExampleEffect = effect === "Po wdrożeniu czas odpowiedzi skrócił się o 25%.";
+  const { scale, period } = summarizeProjectUsage(project);
   const facts = [
     ["Rola", role?.[0], "Zakres odpowiedzialności"],
     ["Efekt", summarizeProjectEffect(effect), "Wynik projektu"],
-    ["Skala", project.scale, "Ile osób korzystało?"],
-    ["Okres", project.period, "Jak długo korzystano?"],
+    ["Skala", scale, "Ile osób korzystało?"],
+    ["Okres", period, "Jak długo korzystano?"],
   ];
   const provided = facts.filter(([, value]) => Boolean(value)).length;
   const missingUsage = [
     !project.users && "grupa użytkowników",
-    !project.scale && "liczba osób",
-    !project.period && "okres użycia",
+    !scale && "liczba osób",
+    !period && "okres użycia",
   ].filter(Boolean);
   const questions = [
     missingUsage.length > 0 && {

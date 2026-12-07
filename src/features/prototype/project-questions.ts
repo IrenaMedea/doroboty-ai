@@ -30,6 +30,25 @@ export function projectAnswerCount(project?: ProjectAnswers) {
 
 export const reflectionTitle = "Co zrobiłbyś/zrobiłabyś dziś inaczej?";
 
+export function summarizeProjectUsage({ users, scale, period }: ProjectAnswers) {
+  const headcounts = Array.from(
+    users?.matchAll(
+      /(?<![\p{L}\d.,+–-])\d+(?:[ \u00a0\u202f]\d{3})*\s+(?:osób|osoby|osoba|użytkownik(?:ów|a|cy)?)(?!\p{L})/giu,
+    ) ?? [],
+    ([value]) => value,
+  );
+  const durations = Array.from(
+    users?.matchAll(
+      /(?<!\p{L})(?:przez|od)\s+(\d+\s+(?:dni|dnia|tydzień|tygodni(?:e|a)?|miesiąc(?:e|a)?|miesięcy|rok|lata|lat|roku))(?!\p{L})/giu,
+    ) ?? [],
+    ([, value]) => value,
+  );
+  return {
+    scale: scale?.trim() || (headcounts.length === 1 ? headcounts[0] : undefined),
+    period: period?.trim() || (durations.length === 1 ? durations[0] : undefined),
+  };
+}
+
 export function describeProjectUsage({ users, scale, period }: ProjectAnswers) {
   if (!scale && !period) return users;
 
