@@ -88,3 +88,7 @@ Stable IDs are retained, including explicit removed entries. The legacy duplicat
 ## Current implementation limits
 
 No real login, email, binary upload, production CVs, provider AI, confidential roles, backend, collaboration across devices, cloud analytics or live experiment measurement. A static URL shares code, not local state; exported JSON contains the entire scenario. Human testing, publishing, CI results and course approval must be verified separately.
+
+## Event Scout
+
+Production builds with VITE_POSTHOG_KEY and VITE_POSTHOG_HOST enable a home page view and Autocapture on the public offers CTA only. Replay is disabled. See src/analytics.ts, src/features/prototype/home.tsx and docs/tasks/event-scout.md.

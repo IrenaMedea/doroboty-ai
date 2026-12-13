@@ -1,3 +1,4 @@
+import "./analytics";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./features/prototype/app";
